@@ -10,18 +10,42 @@ from openai import OpenAI
 from prompts import ANSWER_PROMPT, ANSWER_PROMPT_GRAPH
 from tqdm import tqdm
 
-from mem0 import MemoryClient
+from mem0 import Memory
 
 load_dotenv()
 
 
 class MemorySearch:
     def __init__(self, output_path="results.json", top_k=10, filter_memories=False, is_graph=False):
-        self.mem0_client = MemoryClient(
-            api_key=os.getenv("MEM0_API_KEY"),
-            org_id=os.getenv("MEM0_ORGANIZATION_ID"),
-            project_id=os.getenv("MEM0_PROJECT_ID"),
-        )
+        config = {
+            "vector_store": {
+                "provider": "qdrant",
+                "config": {
+                    "collection_name": "mem0_benchmark",
+                    "host": "localhost",
+                    "port": 6333,
+                }
+            },
+            "llm": {
+                "provider": "openai",
+                "config": {
+                    "model": os.getenv("MODEL", "gpt-4o"),
+                    "temperature": 0
+                }
+            }
+        }
+
+        if is_graph:
+            config["graph_store"] = {
+                "provider": "neo4j",
+                "config": {
+                    "url": os.getenv("NEO4J_URL", "bolt://localhost:7687"),
+                    "username": os.getenv("NEO4J_USERNAME", "neo4j"),
+                    "password": os.getenv("NEO4J_PASSWORD", "neo4j")
+                }
+            }
+
+        self.mem0_client = Memory(config)
         self.top_k = top_k
         self.openai_client = OpenAI()
         self.results = defaultdict(list)

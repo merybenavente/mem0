@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dotenv import load_dotenv
 from tqdm import tqdm
 
-from mem0 import MemoryClient
+from mem0 import Memory
 
 load_dotenv()
 
@@ -44,13 +44,37 @@ Generate personal memories that follow these guidelines:
 
 class MemoryADD:
     def __init__(self, data_path=None, batch_size=2, is_graph=False):
-        self.mem0_client = MemoryClient(
-            api_key=os.getenv("MEM0_API_KEY"),
-            org_id=os.getenv("MEM0_ORGANIZATION_ID"),
-            project_id=os.getenv("MEM0_PROJECT_ID"),
-        )
+        config = {
+            "custom_fact_extraction_prompt": custom_instructions,
+            "vector_store": {
+                "provider": "qdrant",
+                "config": {
+                    "collection_name": "mem0_benchmark",
+                    "host": "localhost",
+                    "port": 6333,
+                }
+            },
+            "llm": {
+                "provider": "openai",
+                "config": {
+                    "model": os.getenv("MODEL", "gpt-4o"),
+                    "temperature": 0
+                }
+            }
+        }
 
-        self.mem0_client.update_project(custom_instructions=custom_instructions)
+        if is_graph:
+            config["graph_store"] = {
+                "provider": "neo4j",
+                "config": {
+                    "url": os.getenv("NEO4J_URL", "bolt://localhost:7687"),
+                    "username": os.getenv("NEO4J_USERNAME", "neo4j"),
+                    "password": os.getenv("NEO4J_PASSWORD", "neo4j")
+                }
+            }
+
+        self.mem0_client = Memory(config)
+        
         self.batch_size = batch_size
         self.data_path = data_path
         self.data = None
